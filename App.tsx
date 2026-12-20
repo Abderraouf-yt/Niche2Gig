@@ -1,25 +1,34 @@
 
-import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Header } from './components/Header';
 import { Controls } from './components/Controls';
 import { FilterControls } from './components/FilterControls';
 import { ResultsTable } from './components/ResultsTable';
-import { NicheChart } from './components/NicheChart';
-import { ExportButtons } from './components/ExportButtons';
 import { Loader } from './components/Loader';
+import { OnboardingModal } from './components/OnboardingModal';
+import { ExportButtons } from './components/ExportButtons';
+import { SearchSection } from './components/SearchSection';
 import { RisingNichesBanner } from './components/RisingNichesBanner';
-import { fetchNicheData } from './services/geminiService';
-import type { Niche, ScoringWeights, ScoredNiche, FilterState, ScoreBreakdown } from './types';
+
+import { useNicheDiscovery } from './hooks/useNicheDiscovery';
+import { useNicheScoring } from './hooks/useNicheScoring';
+
+import type { Niche, ScoringWeights, FilterState } from './types';
 
 const App: React.FC = () => {
-  const [niches, setNiches] = useState<Niche[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
-  const [progress, setProgress] = useState(0);
-  const [loadingMessage, setLoadingMessage] = useState('Initializing market scan...');
-  const [expandedNiche, setExpandedNiche] = useState<string | null>(null);
+  const { niches, isLoading, error, progress, loadingMessage, startAnalysis } = useNicheDiscovery();
   
-  const intervalRef = useRef<number | null>(null);
+  const [view, setView] = useState<'market' | 'saved'>('market');
+  const [expandedNiche, setExpandedNiche] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState(() => localStorage.getItem('stratNodeSearchQuery') || '');
+  const [showOnboarding, setShowOnboarding] = useState(() => localStorage.getItem('stratNodeOnboardingSeen') !== 'true');
+
+  const [savedNiches, setSavedNiches] = useState<Niche[]>(() => {
+    try {
+      const saved = localStorage.getItem('stratNodeSavedNiches');
+      return saved ? JSON.parse(saved) : [];
+    } catch (e) { return []; }
+  });
 
   const [filters, setFilters] = useState<FilterState>({
     price: { min: 0, max: 2000 },
@@ -29,202 +38,140 @@ const App: React.FC = () => {
   
   const [weights, setWeights] = useState<ScoringWeights>(() => {
     try {
-      const savedWeights = localStorage.getItem('fiverrNicheWeights_v4');
+      const savedWeights = localStorage.getItem('fiverrNicheWeights_v5');
       if (savedWeights) return JSON.parse(savedWeights);
     } catch (e) {}
-    return {
-      demand: 6,
-      competition: -4,
-      averagePrice: 4,
-      trend: 5,
-      scalability: 8,
-    };
+    return { demand: 6, competition: -4, averagePrice: 4, trend: 5, scalability: 8 };
   });
 
-  useEffect(() => {
-    localStorage.setItem('fiverrNicheWeights_v4', JSON.stringify(weights));
-  }, [weights]);
+  const sourceData = view === 'saved' ? savedNiches : niches;
+  const scoredNiches = useNicheScoring(sourceData, weights, filters, searchQuery);
 
-  const cleanupInterval = useCallback(() => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-  }, []);
+  useEffect(() => localStorage.setItem('fiverrNicheWeights_v5', JSON.stringify(weights)), [weights]);
+  useEffect(() => localStorage.setItem('stratNodeSearchQuery', searchQuery), [searchQuery]);
+  useEffect(() => localStorage.setItem('stratNodeSavedNiches', JSON.stringify(savedNiches)), [savedNiches]);
 
-  const handleAnalyze = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    setProgress(0);
-    setLoadingMessage('Activating Strategic Intelligence Node...');
-    
-    cleanupInterval();
-    intervalRef.current = window.setInterval(() => {
-        setProgress(prev => {
-            if (prev < 30) {
-                setLoadingMessage('Scanning current marketplace dynamics...');
-                return prev + 0.4;
-            }
-            if (prev < 70) {
-                setLoadingMessage('Auditing live 2026 competitor data...');
-                return prev + 0.2;
-            }
-            if (prev < 95) {
-                setLoadingMessage('Synthesizing high-conversion blueprints...');
-                return prev + 0.1;
-            }
-            return prev;
-        });
-    }, 150);
-
-    try {
-      const nicheData = await fetchNicheData();
-      cleanupInterval();
-      setProgress(100);
-      setLoadingMessage('Synthesis complete.');
-      setNiches(nicheData);
-      await new Promise(r => setTimeout(r, 600));
-      setIsLoading(false);
-    } catch (err: any) {
-      cleanupInterval();
-      setError(err.message || 'Strategic node failed to respond.');
-      setIsLoading(false);
-      setProgress(0);
-    }
-  }, [cleanupInterval]);
-
-  const scoredNiches = useMemo<ScoredNiche[]>(() => {
-    if (!niches.length) return [];
-    
-    const filtered = niches.filter(n => 
-      n.averagePrice >= filters.price.min && n.averagePrice <= filters.price.max &&
-      n.demand >= filters.demand.min && n.demand <= filters.demand.max &&
-      n.competition >= filters.competition.min && n.competition <= filters.competition.max
-    );
-
-    const maxPrice = Math.max(...filtered.map(n => n.averagePrice), 1);
-
-    const calculated = filtered.map(niche => {
-      const d = niche.demand * weights.demand;
-      const c = niche.competition * weights.competition;
-      const p = (niche.averagePrice / maxPrice) * 10 * weights.averagePrice;
-      const t = niche.trend * 10 * weights.trend;
-      const s = niche.scalabilityIndex * weights.scalability;
-      
-      const raw = d + c + p + t + s;
-      
-      const breakdown: ScoreBreakdown = {
-        demand: Math.max(0, d),
-        competition: Math.max(0, Math.abs(c)),
-        price: Math.max(0, p),
-        trend: Math.max(0, t),
-        scalability: Math.max(0, s)
-      };
-
-      return { ...niche, score: raw, breakdown };
+  const toggleSaveNiche = (niche: Niche) => {
+    setSavedNiches(prev => {
+      const isSaved = prev.some(s => s.niche === niche.niche);
+      return isSaved ? prev.filter(s => s.niche !== niche.niche) : [...prev, niche];
     });
+  };
 
-    const scores = calculated.map(n => n.score);
-    const minS = Math.min(...scores);
-    const maxS = Math.max(...scores);
-    
-    return calculated.map(niche => ({
-      ...niche,
-      score: maxS > minS ? Math.round(((niche.score - minS) / (maxS - minS)) * 100) : 50
-    })).sort((a, b) => b.score - a.score);
-  }, [niches, weights, filters]);
+  const handleStartAnalysis = async () => {
+    // Check if we need to select a key first
+    if (error && error.includes("Strategic Key Invalid")) {
+        if (window.aistudio) {
+            await window.aistudio.openSelectKey();
+            // After selecting, we try again
+            startAnalysis(searchQuery, filters, weights);
+            return;
+        }
+    }
+    startAnalysis(searchQuery, filters, weights);
+  };
+
+  const handleKeySelection = async () => {
+    if (window.aistudio) {
+        await window.aistudio.openSelectKey();
+        handleStartAnalysis();
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-[#020617] text-gray-100 selection:bg-cyan-500/30 overflow-x-hidden">
-      <div className="fixed inset-0 pointer-events-none opacity-40">
-        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-cyan-500/20 blur-[120px] rounded-full animate-pulse"></div>
-        <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-blue-600/10 blur-[150px] rounded-full"></div>
-      </div>
-
+    <div className="min-h-screen bg-[#0a0a0a] text-neutral-200">
+      <OnboardingModal isOpen={showOnboarding} onComplete={() => { setShowOnboarding(false); localStorage.setItem('stratNodeOnboardingSeen', 'true'); }} />
       <Header />
       
-      <main className="container mx-auto px-6 py-10 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
-          <aside className="lg:col-span-4 xl:col-span-3 space-y-8">
-            <div className="sticky top-28 space-y-8">
-              <div className="bg-gray-900/40 backdrop-blur-2xl rounded-3xl p-7 border border-white/5 shadow-2xl">
-                <Controls weights={weights} setWeights={setWeights} onAnalyze={handleAnalyze} isLoading={isLoading} />
-              </div>
-              <div className="bg-gray-900/40 backdrop-blur-2xl rounded-3xl p-7 border border-white/5 shadow-2xl">
-                <FilterControls filters={filters} setFilters={setFilters} />
+      <main className="container mx-auto px-6 pt-12 pb-24">
+        <div className="max-w-4xl mx-auto text-center mb-16 relative z-50">
+          <h2 className="text-4xl md:text-5xl font-extrabold text-white mb-6 tracking-tight italic">
+            STRAT<span className="text-brand-orange">NODE</span> V8.2
+          </h2>
+          <p className="text-lg text-neutral-400 mb-10 max-w-2xl mx-auto font-medium">
+            2026 Parallel Intelligence Audit Engine. Discover under-saturated nodes with high-velocity profit signals.
+          </p>
+
+          <div className="flex items-center justify-center space-x-4 mb-10">
+            <button onClick={() => setView('market')} className={`px-6 py-2 rounded-full text-xs font-black uppercase tracking-widest transition-all ${view === 'market' ? 'bg-brand-orange text-white' : 'bg-neutral-900 text-neutral-500 hover:text-neutral-300'}`}>
+              Market Explorer
+            </button>
+            <button onClick={() => setView('saved')} className={`px-6 py-2 rounded-full text-xs font-black uppercase tracking-widest transition-all flex items-center space-x-2 ${view === 'saved' ? 'bg-brand-orange text-white' : 'bg-neutral-900 text-neutral-500 hover:text-neutral-300'}`}>
+              <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M5 4a2 2 0 012-2h6a2 2 0 012 2v14l-5-2.5L5 18V4z" /></svg>
+              <span>Saved Nodes ({savedNiches.length})</span>
+            </button>
+          </div>
+          
+          <SearchSection query={searchQuery} setQuery={setSearchQuery} activeNiches={niches.map(n => n.niche)} />
+        </div>
+
+        {!isLoading && scoredNiches.length > 0 && (
+          <div className="mb-12 animate-in fade-in slide-in-from-top-4 duration-1000">
+            <RisingNichesBanner data={scoredNiches} onNicheClick={(nicheName) => setExpandedNiche(nicheName)} />
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 mt-12 relative z-10">
+          <aside className="lg:col-span-3">
+            <div className="sticky top-24 space-y-10">
+              <FilterControls filters={filters} setFilters={setFilters} />
+              <div className="p-6 bg-[#171717] rounded-lg border border-[#262626]">
+                 <Controls weights={weights} setWeights={setWeights} onAnalyze={handleStartAnalysis} isLoading={isLoading} />
               </div>
             </div>
           </aside>
 
-          <section className="lg:col-span-8 xl:col-span-9 space-y-12">
-            {isLoading && !niches.length ? (
-              <div className="flex flex-col items-center justify-center min-h-[60vh] bg-gray-900/20 backdrop-blur-xl rounded-[3rem] border border-white/5 shadow-inner">
+          <section className="lg:col-span-9">
+            {isLoading ? (
+              <div className="flex flex-col items-center justify-center min-h-[400px]">
                 <Loader progress={progress} message={loadingMessage} />
               </div>
             ) : error ? (
-              <div className="flex flex-col items-center justify-center min-h-[50vh] bg-red-500/5 border border-red-500/10 rounded-[3rem] p-12 text-center">
-                <div className="w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center mb-6">
-                  <svg className="w-8 h-8 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+              <div className="p-8 bg-red-500/5 border border-red-500/20 rounded-lg text-center animate-in zoom-in duration-300">
+                <div className="w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center mx-auto mb-6 border border-red-500/20">
+                  <svg className="w-8 h-8 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
                 </div>
-                <h3 className="text-2xl font-black text-red-200 uppercase mb-4 tracking-tight">Strategic Node Offline</h3>
-                <p className="text-gray-400 mb-8 max-w-md mx-auto">{error}</p>
-                <button onClick={handleAnalyze} className="px-10 py-4 bg-red-600 rounded-2xl font-black uppercase text-xs tracking-widest hover:bg-red-500 transition-all shadow-lg shadow-red-900/20">Restart Strategic Analysis</button>
+                <h3 className="text-white font-black uppercase tracking-tight text-lg mb-2">Sync Interrupted</h3>
+                <p className="text-red-400 text-sm mb-8 max-w-md mx-auto">{error}</p>
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+                  <button onClick={handleStartAnalysis} className="bg-red-500 hover:bg-red-600 text-white px-8 py-3 rounded-xl font-black uppercase tracking-widest text-xs transition-all w-full sm:w-auto">Retry Synchronization</button>
+                  {error.includes("Strategic Key Invalid") && (
+                    <button onClick={handleKeySelection} className="bg-neutral-800 hover:bg-neutral-700 text-white px-8 py-3 rounded-xl font-black uppercase tracking-widest text-xs transition-all border border-neutral-700 w-full sm:w-auto">Select Valid API Key</button>
+                  )}
+                </div>
               </div>
-            ) : niches.length > 0 ? (
-              <div className="space-y-12 animate-in fade-in slide-in-from-bottom-6 duration-1000">
-                <RisingNichesBanner data={scoredNiches} onNicheClick={setExpandedNiche} />
-                
-                <div className="grid grid-cols-1 xl:grid-cols-1 gap-10">
-                   <div className="bg-gray-900/30 backdrop-blur-xl rounded-[3rem] border border-white/5 p-8 shadow-2xl overflow-hidden relative group">
-                      <div className="absolute top-0 right-0 p-8 opacity-5 group-hover:opacity-10 transition-opacity">
-                         <svg className="w-32 h-32 text-cyan-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
-                      </div>
-                      <h2 className="text-2xl font-black text-white mb-8 tracking-tighter flex items-center">
-                        <span className="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center mr-3 text-cyan-400">📊</span>
-                        Current Opportunity Leads
-                      </h2>
-                      <div className="h-[500px]">
-                        <NicheChart data={scoredNiches.slice(0, 10)} onNicheClick={setExpandedNiche} />
-                      </div>
-                   </div>
+            ) : scoredNiches.length > 0 ? (
+              <div className="animate-in fade-in duration-700">
+                <div className="flex items-center justify-between mb-8 border-b border-[#262626] pb-4">
+                  <h3 className="text-sm font-bold text-neutral-400 uppercase tracking-widest">
+                    Audited {scoredNiches.length} {view === 'saved' ? 'Saved' : 'Active'} Opportunities
+                  </h3>
+                  <ExportButtons data={scoredNiches} />
                 </div>
-
-                <div className="space-y-6">
-                  <div className="flex flex-col sm:flex-row justify-between items-end gap-6 mb-2">
-                    <div>
-                      <h2 className="text-3xl font-black text-white tracking-tighter">Strategic Intelligence Hub</h2>
-                      <p className="text-gray-500 text-sm mt-1 uppercase tracking-widest font-bold">2026 Active Market Surveillance</p>
+                {niches.some(n => n.status === 'hydrating' || n.status === 'discovered') && (
+                  <div className="mb-6 p-4 bg-brand-orange/10 border border-brand-orange/20 rounded-xl flex items-center justify-between animate-in slide-in-from-top-2">
+                    <div className="flex items-center space-x-3">
+                       <div className="w-4 h-4 border-2 border-brand-orange border-t-transparent rounded-full animate-spin"></div>
+                       <span className="text-[10px] font-black text-brand-orange uppercase tracking-widest">Hydrating Strategic Nodes Parallelly...</span>
                     </div>
-                    <ExportButtons data={scoredNiches} />
+                    <span className="text-[10px] text-neutral-500 font-bold italic">{loadingMessage}</span>
                   </div>
-                  <ResultsTable data={scoredNiches} expandedNiche={expandedNiche} setExpandedNiche={setExpandedNiche} />
-                </div>
+                )}
+                <ResultsTable data={scoredNiches} expandedNiche={expandedNiche} setExpandedNiche={setExpandedNiche} savedNiches={savedNiches} onToggleSave={toggleSaveNiche} />
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center min-h-[70vh] text-center space-y-10">
-                <div className="relative">
-                  <div className="w-40 h-40 rounded-full bg-gradient-to-tr from-cyan-600/20 to-blue-600/20 blur-3xl animate-pulse absolute inset-0"></div>
-                  <div className="relative z-10 w-24 h-24 bg-white/5 border border-white/10 rounded-3xl flex items-center justify-center backdrop-blur-xl shadow-2xl">
-                    <svg className="w-10 h-10 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                  </div>
+              <div className="flex flex-col items-center justify-center min-h-[400px] border border-dashed border-neutral-800 rounded-2xl">
+                <div className="w-16 h-16 rounded-full bg-neutral-900 flex items-center justify-center mb-6">
+                  <svg className="w-8 h-8 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
                 </div>
-                <div className="space-y-4 max-w-lg">
-                  <h2 className="text-4xl font-black text-white tracking-tighter">Market Connectivity Pending</h2>
-                  <p className="text-gray-400 leading-relaxed font-medium">Initiate the 2026 market scan to synthesize current freelancer trends and competitive gaps. Adjust filters to refine your entry strategy.</p>
-                </div>
-                <button onClick={handleAnalyze} className="group relative px-12 py-5 bg-cyan-600 rounded-[2rem] font-black uppercase text-sm tracking-[0.2em] text-white hover:bg-cyan-500 transition-all shadow-2xl shadow-cyan-500/40 active:scale-95 overflow-hidden">
-                   <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
-                   Begin Strategic Audit
-                </button>
+                <h3 className="text-xl font-bold text-white mb-2 italic">Intelligence Standby</h3>
+                <p className="text-neutral-500 text-center max-w-sm">Initiate ultra-velocity crawl with active {filters.price.max < 200 ? 'Entry' : 'Global'} filters.</p>
+                <button onClick={handleStartAnalysis} className="mt-8 bg-brand-orange hover:bg-orange-600 text-white font-bold px-8 py-3 rounded-md transition-all shadow-lg">Start Strategic Scan</button>
               </div>
             )}
           </section>
         </div>
       </main>
-
-      <footer className="container mx-auto px-6 py-12 border-t border-white/5 mt-20 text-center">
-         <p className="text-[10px] font-black text-gray-600 uppercase tracking-[0.3em]">&copy; 2026 Strategic Intelligence Ecosystem</p>
-      </footer>
     </div>
   );
 };

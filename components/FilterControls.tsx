@@ -7,226 +7,126 @@ interface FilterControlsProps {
   setFilters: React.Dispatch<React.SetStateAction<FilterState>>;
 }
 
-interface FilterPreset {
-  id: string;
-  label: string;
-  icon: string;
-  desc: string;
-  state: FilterState;
-}
-
-const PRESETS: FilterPreset[] = [
-  {
-    id: 'all',
-    label: 'All Leads',
-    icon: '🌐',
-    desc: 'No filters applied',
-    state: { price: { min: 0, max: 2000 }, demand: { min: 1, max: 10 }, competition: { min: 1, max: 10 } }
-  },
-  {
-    id: 'high-growth',
-    label: 'High Growth',
-    icon: '📈',
-    desc: 'Demand > 6, Comp < 6',
-    state: { price: { min: 0, max: 2000 }, demand: { min: 6, max: 10 }, competition: { min: 1, max: 6 } }
-  },
-  {
-    id: 'low-entry',
-    label: 'Low Entry',
-    icon: '🚪',
-    desc: 'Competition < 4 only',
-    state: { price: { min: 0, max: 2000 }, demand: { min: 1, max: 10 }, competition: { min: 1, max: 4 } }
-  },
-  {
-    id: 'premium',
-    label: 'Premium',
-    icon: '💎',
-    desc: 'Price > $150 only',
-    state: { price: { min: 150, max: 2000 }, demand: { min: 1, max: 10 }, competition: { min: 1, max: 10 } }
-  }
+const TIER_CONFIGS = [
+  { id: 'all', label: 'All Tiers', desc: 'Full market scan', icon: '🌐', price: [0, 2000] },
+  { id: 'entry', label: 'Entry', desc: '$0 - $150 range', icon: '🌱', price: [0, 150] },
+  { id: 'pro', label: 'Pro', desc: '$150 - $500 range', icon: '🚀', price: [150, 500] },
+  { id: 'high', label: 'High-Ticket', desc: '$500+ scale', icon: '💎', price: [500, 2000] },
 ];
 
-const RangeInput: React.FC<{
-    label: string;
-    min: number;
-    max: number;
-    valueMin: number;
-    valueMax: number;
-    onChange: (key: 'min' | 'max', value: number) => void;
-    step?: number;
-    prefix?: string;
-    isClamped?: boolean;
-}> = ({ label, min, max, valueMin, valueMax, onChange, step = 1, prefix = '', isClamped }) => (
-  <div className={`space-y-2 transition-colors duration-300 ${isClamped ? 'bg-red-500/10 p-2 -m-2 rounded-lg' : ''}`}>
-    <div className="flex justify-between items-center">
-        <label className={`block text-xs font-medium transition-colors ${isClamped ? 'text-red-400' : 'text-gray-400'}`}>
-          {label} {isClamped && <span className="ml-1 text-[8px] uppercase tracking-widest">(Boundary Lock)</span>}
-        </label>
-        <span className={`text-xs font-bold transition-colors ${isClamped ? 'text-red-400' : 'text-cyan-400'}`}>
-          {prefix}{valueMin} - {prefix}{valueMax}
-        </span>
-    </div>
-    <div className="flex items-center space-x-2">
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={valueMin}
-        onChange={(e) => onChange('min', Number(e.target.value))}
-        className={`w-full h-1.5 rounded-lg appearance-none cursor-pointer transition-all ${isClamped ? 'accent-red-500 bg-red-900/40' : 'accent-cyan-500 bg-gray-700'}`}
-      />
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={valueMax}
-        onChange={(e) => onChange('max', Number(e.target.value))}
-        className={`w-full h-1.5 rounded-lg appearance-none cursor-pointer transition-all ${isClamped ? 'accent-red-500 bg-red-900/40' : 'accent-cyan-500 bg-gray-700'}`}
-      />
-    </div>
-  </div>
-);
-
-const MinMaxInput: React.FC<{
-    label: string;
-    valueMin: number;
-    valueMax: number;
-    onChange: (key: 'min' | 'max', value: number) => void;
-    isClamped?: boolean;
-}> = ({ label, valueMin, valueMax, onChange, isClamped }) => (
-    <div className={`space-y-2 transition-colors duration-300 ${isClamped ? 'bg-red-500/10 p-2 -m-2 rounded-lg' : ''}`}>
-        <label className={`block text-xs font-medium transition-colors ${isClamped ? 'text-red-400' : 'text-gray-400'}`}>
-          {label}
-        </label>
-        <div className="flex items-center justify-between space-x-2">
-            <input
-                type="number"
-                min="1"
-                max="10"
-                value={valueMin}
-                onChange={(e) => onChange('min', Number(e.target.value))}
-                className={`w-full bg-gray-800 border rounded-md px-2 py-1 text-center text-xs text-white outline-none transition-colors ${isClamped ? 'border-red-500 text-red-200' : 'border-gray-700 focus:border-cyan-500'}`}
-                placeholder="Min"
-            />
-            <span className="text-gray-500">-</span>
-            <input
-                type="number"
-                min="1"
-                max="10"
-                value={valueMax}
-                 onChange={(e) => onChange('max', Number(e.target.value))}
-                className={`w-full bg-gray-800 border rounded-md px-2 py-1 text-center text-xs text-white outline-none transition-colors ${isClamped ? 'border-red-500 text-red-200' : 'border-gray-700 focus:border-cyan-500'}`}
-                placeholder="Max"
-            />
-        </div>
-        {isClamped && <p className="text-[9px] text-red-500 font-bold uppercase text-center">Min cannot exceed Max</p>}
-    </div>
-);
-
-
 export const FilterControls: React.FC<FilterControlsProps> = ({ filters, setFilters }) => {
-  const [activePreset, setActivePreset] = useState<string>('all');
-  const [showAdvanced, setShowAdvanced] = useState(false);
-  const [clampedField, setClampedField] = useState<string | null>(null);
+  const [activeTier, setActiveTier] = useState('all');
+  const [isCustomizing, setIsCustomizing] = useState(false);
 
-  const triggerFeedback = (field: string) => {
-    setClampedField(field);
-    setTimeout(() => setClampedField(null), 800);
-  };
-
-  const handlePresetSelect = (preset: FilterPreset) => {
-    setActivePreset(preset.id);
-    setFilters(preset.state);
-  };
-
-  const validateAndSet = (category: keyof FilterState, key: 'min' | 'max', val: number) => {
-    setActivePreset('custom');
-    const currentRange = filters[category];
+  const applyTier = (tierId: string) => {
+    const tier = TIER_CONFIGS.find(t => t.id === tierId);
+    if (!tier) return;
     
-    if (key === 'min' && val > currentRange.max) {
-      triggerFeedback(category);
-      setFilters(prev => ({ ...prev, [category]: { ...prev[category], min: prev[category].max } }));
-      return;
-    }
-    
-    if (key === 'max' && val < currentRange.min) {
-      triggerFeedback(category);
-      setFilters(prev => ({ ...prev, [category]: { ...prev[category], max: prev[category].min } }));
-      return;
-    }
-
-    setFilters(prev => ({ ...prev, [category]: { ...prev[category], [key]: val } }));
+    setActiveTier(tierId);
+    setFilters(prev => ({
+      ...prev,
+      price: { min: tier.price[0], max: tier.price[1] }
+    }));
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-white border-b border-gray-600 pb-3 mb-4">Quick Filters</h2>
-        <div className="grid grid-cols-2 gap-3">
-          {PRESETS.map((preset) => (
+    <div className="bg-[#171717] rounded-2xl border border-[#262626] p-6 shadow-2xl space-y-8">
+      <div className="flex items-center justify-between">
+        <h2 className="text-[11px] font-black text-white uppercase tracking-[0.2em] italic">Market Filter</h2>
+        <button 
+          onClick={() => {
+            setFilters({ price: { min: 0, max: 2000 }, demand: { min: 1, max: 10 }, competition: { min: 1, max: 10 } });
+            setActiveTier('all');
+          }}
+          className="text-[9px] font-black text-neutral-600 hover:text-white transition-colors uppercase tracking-widest"
+        >
+          Reset
+        </button>
+      </div>
+
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-2">
+          {TIER_CONFIGS.map(tier => (
             <button
-              key={preset.id}
-              onClick={() => handlePresetSelect(preset)}
-              className={`p-3 rounded-lg border text-left transition-all ${
-                activePreset === preset.id
-                  ? 'bg-cyan-900/30 border-cyan-500 ring-1 ring-cyan-500'
-                  : 'bg-gray-800 border-gray-700 hover:border-gray-500'
+              key={tier.id}
+              onClick={() => applyTier(tier.id)}
+              className={`p-3 rounded-xl border text-left transition-all group ${
+                activeTier === tier.id 
+                ? 'bg-neutral-800 border-brand-orange' 
+                : 'bg-neutral-900 border-neutral-800 hover:border-neutral-700'
               }`}
             >
-              <div className="text-xl mb-1">{preset.icon}</div>
-              <div className="font-bold text-sm text-white">{preset.label}</div>
-              <div className="text-[10px] text-gray-400 leading-tight">{preset.desc}</div>
+              <div className="flex items-center space-x-2 mb-1">
+                <span className="text-sm">{tier.icon}</span>
+                <span className={`text-[10px] font-black uppercase tracking-tight ${activeTier === tier.id ? 'text-brand-orange' : 'text-neutral-400'}`}>
+                  {tier.label}
+                </span>
+              </div>
+              <div className="text-[8px] font-medium text-neutral-600 group-hover:text-neutral-500 transition-colors">
+                {tier.desc}
+              </div>
             </button>
           ))}
         </div>
       </div>
 
-      <div className="pt-2">
+      <div className="pt-2 border-t border-white/5 space-y-4">
         <button 
-          onClick={() => setShowAdvanced(!showAdvanced)}
-          className="text-xs text-gray-400 hover:text-cyan-400 transition-colors flex items-center space-x-1 mb-4"
+          onClick={() => setIsCustomizing(!isCustomizing)}
+          className="w-full flex items-center justify-between text-[10px] font-black text-neutral-600 uppercase tracking-widest hover:text-neutral-400 transition-colors"
         >
-          <span>{showAdvanced ? 'Hide' : 'Show'} Range Filters</span>
-          <svg xmlns="http://www.w3.org/2000/svg" className={`h-3 w-3 transition-transform ${showAdvanced ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+          <span>Custom Constraints</span>
+          <svg className={`w-3 h-3 transition-transform ${isCustomizing ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M19 9l-7 7-7-7" />
           </svg>
         </button>
 
-        {showAdvanced && (
-          <div className="space-y-5 bg-gray-900/40 p-4 rounded-lg border border-gray-700 animate-in fade-in slide-in-from-top-2 duration-200">
-            <RangeInput 
-                label="Price Range"
-                min={0}
-                max={2000}
-                step={50}
-                valueMin={filters.price.min}
-                valueMax={filters.price.max}
-                onChange={(k, v) => validateAndSet('price', k, v)}
-                prefix="$"
-                isClamped={clampedField === 'price'}
-            />
-
-            <div className="grid grid-cols-2 gap-4">
-                <MinMaxInput
-                    label="Demand (1-10)"
-                    valueMin={filters.demand.min}
-                    valueMax={filters.demand.max}
-                    onChange={(k, v) => validateAndSet('demand', k, v)}
-                    isClamped={clampedField === 'demand'}
-                />
+        {isCustomizing && (
+          <div className="space-y-6 animate-in fade-in slide-in-from-top-1 duration-200">
+             {/* Simple Range Display */}
+             <div className="space-y-4">
+                <div className="space-y-2">
+                  <div className="flex justify-between text-[9px] font-bold text-neutral-500 uppercase">
+                    <span>Target Price Pool</span>
+                    <span className="text-brand-orange">${filters.price.min} — ${filters.price.max}</span>
+                  </div>
+                  <input 
+                    type="range" min="0" max="2000" step="50"
+                    value={filters.price.max}
+                    onChange={(e) => setFilters(prev => ({ ...prev, price: { ...prev.price, max: Number(e.target.value) } }))}
+                    className="w-full h-1 bg-neutral-800 rounded-full appearance-none accent-brand-orange"
+                  />
+                </div>
                 
-                <MinMaxInput
-                    label="Comp. (1-10)"
-                    valueMin={filters.competition.min}
-                    valueMax={filters.competition.max}
-                    onChange={(k, v) => validateAndSet('competition', k, v)}
-                    isClamped={clampedField === 'competition'}
-                />
-            </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <span className="text-[8px] font-black text-neutral-600 uppercase tracking-widest">Min Demand</span>
+                    <div className="flex items-center justify-between bg-neutral-900 p-2 rounded-lg border border-neutral-800">
+                      <button onClick={() => setFilters(p => ({...p, demand: {...p.demand, min: Math.max(1, p.demand.min - 1)}}))} className="text-neutral-600 hover:text-white px-2">-</button>
+                      <span className="text-xs font-black text-white">{filters.demand.min}</span>
+                      <button onClick={() => setFilters(p => ({...p, demand: {...p.demand, min: Math.min(10, p.demand.min + 1)}}))} className="text-neutral-600 hover:text-white px-2">+</button>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <span className="text-[8px] font-black text-neutral-600 uppercase tracking-widest">Max Competition</span>
+                    <div className="flex items-center justify-between bg-neutral-900 p-2 rounded-lg border border-neutral-800">
+                      <button onClick={() => setFilters(p => ({...p, competition: {...p.competition, max: Math.max(1, p.competition.max - 1)}}))} className="text-neutral-600 hover:text-white px-2">-</button>
+                      <span className="text-xs font-black text-white">{filters.competition.max}</span>
+                      <button onClick={() => setFilters(p => ({...p, competition: {...p.competition, max: Math.min(10, p.competition.max + 1)}}))} className="text-neutral-600 hover:text-white px-2">+</button>
+                    </div>
+                  </div>
+                </div>
+             </div>
           </div>
         )}
+      </div>
+
+      <div className="flex items-center justify-between opacity-40 pt-2">
+        <div className="flex items-center space-x-1">
+          <div className="w-1.5 h-1.5 rounded-full bg-emerald-500"></div>
+          <span className="text-[8px] font-black text-neutral-500 uppercase tracking-widest">Auto-Crawl Active</span>
+        </div>
+        <span className="text-[8px] font-black text-neutral-600 uppercase tracking-tighter italic">v8.2 Secure Node</span>
       </div>
     </div>
   );

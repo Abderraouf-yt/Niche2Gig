@@ -9,98 +9,119 @@ interface ControlsProps {
   isLoading: boolean;
 }
 
-const PRESETS: Record<Exclude<NicheGoal, 'custom'>, ScoringWeights> = {
-  'balanced': { demand: 5, competition: -5, averagePrice: 4, trend: 6, scalability: 7 },
-  'quick-start': { demand: 8, competition: -10, averagePrice: 3, trend: 5, scalability: 5 },
-  'high-ticket': { demand: 4, competition: -4, averagePrice: 10, trend: 3, scalability: 8 },
-  'trend-hunter': { demand: 3, competition: -3, averagePrice: 4, trend: 10, scalability: 6 },
-  'ai-hybrid': { demand: 6, competition: -4, averagePrice: 5, trend: 7, scalability: 10 },
+const GOAL_PRESETS: Record<Exclude<NicheGoal, 'custom'>, { 
+  label: string; 
+  description: string; 
+  icon: string;
+  weights: ScoringWeights 
+}> = {
+  'balanced': { 
+    label: 'Balanced', 
+    description: 'Optimal mix of profit and speed.', 
+    icon: '⚖️',
+    weights: { demand: 6, competition: -4, averagePrice: 4, trend: 5, scalability: 5 } 
+  },
+  'quick-start': { 
+    label: 'Quick Start', 
+    description: 'High demand, easy entry points.', 
+    icon: '⚡',
+    weights: { demand: 10, competition: -2, averagePrice: 2, trend: 8, scalability: 3 } 
+  },
+  'high-ticket': { 
+    label: 'High Ticket', 
+    description: 'Low volume, maximum premium.', 
+    icon: '💎',
+    weights: { demand: 4, competition: -8, averagePrice: 10, trend: 4, scalability: 7 } 
+  },
+  // Added missing trend-hunter preset to resolve TypeScript error
+  'trend-hunter': { 
+    label: 'Trend Hunter', 
+    description: 'Emerging tech & viral momentum.', 
+    icon: '📈',
+    weights: { demand: 8, competition: -3, averagePrice: 5, trend: 10, scalability: 6 } 
+  },
+  'ai-hybrid': { 
+    label: 'AI Scale', 
+    description: 'Max leverage with AI workflows.', 
+    icon: '🤖',
+    weights: { demand: 7, competition: -5, averagePrice: 6, trend: 7, scalability: 10 } 
+  },
 };
 
-const Slider: React.FC<{ label: string; value: number; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void; min?: number; max?: number; step?: number; }> = ({ label, value, onChange, min = -10, max = 10, step = 1 }) => (
-  <div className="space-y-3">
-    <div className="flex justify-between items-center text-[10px] font-black text-gray-500 uppercase tracking-widest">
-      <span>{label}</span>
-      <span className={`px-2 py-0.5 rounded-md ${value > 0 ? 'bg-cyan-500/20 text-cyan-400' : 'bg-red-500/20 text-red-400'}`}>
-        {value > 0 ? `+${value}` : value}
-      </span>
-    </div>
+const Slider: React.FC<{ label: string; value: number; onChange: (val: number) => void }> = ({ label, value, onChange }) => (
+  <div className="flex items-center justify-between gap-4">
+    <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-tighter w-24">{label}</span>
     <input
       type="range"
-      min={min}
-      max={max}
-      step={step}
+      min="-10"
+      max="10"
       value={value}
-      onChange={onChange}
-      className="w-full h-1 bg-gray-800 rounded-full appearance-none cursor-pointer accent-cyan-500"
+      onChange={(e) => onChange(Number(e.target.value))}
+      className="flex-1 h-1 bg-neutral-800 rounded-full appearance-none cursor-pointer accent-brand-orange"
     />
+    <span className="text-[10px] font-black tabular-nums w-6 text-right text-brand-orange">{value > 0 ? `+${value}` : value}</span>
   </div>
 );
 
 export const Controls: React.FC<ControlsProps> = ({ weights, setWeights, onAnalyze, isLoading }) => {
-  const [selectedGoal, setSelectedGoal] = useState<NicheGoal>('balanced');
+  const [activeGoal, setActiveGoal] = useState<NicheGoal>('balanced');
   const [showAdvanced, setShowAdvanced] = useState(false);
 
-  const handleGoalSelect = (goal: NicheGoal) => {
-    setSelectedGoal(goal);
-    if (goal !== 'custom') {
-      setWeights(PRESETS[goal]);
-    }
+  const applyPreset = (goal: Exclude<NicheGoal, 'custom'>) => {
+    setActiveGoal(goal);
+    setWeights(GOAL_PRESETS[goal].weights);
   };
 
-  const handleWeightChange = (key: keyof ScoringWeights) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSelectedGoal('custom');
-    setWeights(prev => ({ ...prev, [key]: Number(e.target.value) }));
+  const updateWeight = (key: keyof ScoringWeights, val: number) => {
+    setActiveGoal('custom');
+    setWeights(prev => ({ ...prev, [key]: val }));
   };
-
-  const goals = [
-    { id: 'balanced', label: 'Balanced', icon: '⚖️', desc: 'Standard analysis' },
-    { id: 'quick-start', label: 'Launch', icon: '⚡', desc: 'Low resistance' },
-    { id: 'high-ticket', label: 'VIP', icon: '💎', desc: 'Max ROI per hour' },
-    { id: 'ai-hybrid', label: 'Scalable', icon: '🤖', desc: 'Automation ready' },
-  ];
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h2 className="text-xs font-black text-white uppercase tracking-[0.2em] mb-6 flex items-center">
-           <span className="w-1 h-4 bg-cyan-500 mr-3"></span>
-           Strategic Objectives
-        </h2>
-        <div className="grid grid-cols-2 gap-3">
-          {goals.map((goal) => (
+    <div className="space-y-6">
+      <div className="space-y-3">
+        <label className="text-[10px] font-black text-neutral-600 uppercase tracking-[0.2em]">Primary Strategy</label>
+        <div className="grid grid-cols-1 gap-2">
+          {(Object.keys(GOAL_PRESETS) as Array<Exclude<NicheGoal, 'custom'>>).map((goal) => (
             <button
-              key={goal.id}
-              onClick={() => handleGoalSelect(goal.id as NicheGoal)}
-              className={`p-4 rounded-2xl border transition-all flex flex-col items-start ${
-                selectedGoal === goal.id
-                  ? 'bg-cyan-500/10 border-cyan-500/50 ring-1 ring-cyan-500/20'
-                  : 'bg-white/5 border-white/5 hover:border-white/10'
+              key={goal}
+              onClick={() => applyPreset(goal)}
+              className={`p-3 rounded-xl border text-left transition-all flex items-center space-x-3 ${
+                activeGoal === goal 
+                ? 'bg-brand-orange border-brand-orange text-white shadow-lg' 
+                : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-700'
               }`}
             >
-              <div className="text-xl mb-2">{goal.icon}</div>
-              <div className="font-black text-xs text-white uppercase tracking-tight mb-1">{goal.label}</div>
-              <div className="text-[9px] text-gray-500 font-medium leading-tight">{goal.desc}</div>
+              <span className="text-xl">{GOAL_PRESETS[goal].icon}</span>
+              <div>
+                <div className="text-[11px] font-black uppercase tracking-tight">{GOAL_PRESETS[goal].label}</div>
+                <div className={`text-[9px] font-medium leading-tight ${activeGoal === goal ? 'text-white/80' : 'text-neutral-500'}`}>
+                  {GOAL_PRESETS[goal].description}
+                </div>
+              </div>
             </button>
           ))}
         </div>
       </div>
 
-      <div className="space-y-4">
+      <div className="pt-2">
         <button 
           onClick={() => setShowAdvanced(!showAdvanced)}
-          className="w-full py-2 bg-white/5 hover:bg-white/10 border border-white/5 rounded-xl text-[9px] text-gray-400 font-black uppercase tracking-widest transition-all"
+          className="w-full flex items-center justify-between text-[10px] font-black text-neutral-600 uppercase tracking-widest hover:text-neutral-400 transition-colors"
         >
-          {showAdvanced ? 'Lock Core Config' : 'Access Weight Adjustors'}
+          <span>Advanced Tuning</span>
+          <svg className={`w-3 h-3 transition-transform ${showAdvanced ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M19 9l-7 7-7-7" />
+          </svg>
         </button>
-
+        
         {showAdvanced && (
-          <div className="space-y-6 pt-2 animate-in fade-in slide-in-from-top-2 duration-300">
-            <Slider label="Demand" value={weights.demand} onChange={handleWeightChange('demand')} />
-            <Slider label="Market Friction" value={weights.competition} onChange={handleWeightChange('competition')} />
-            <Slider label="Ticket Value" value={weights.averagePrice} onChange={handleWeightChange('averagePrice')} />
-            <Slider label="Growth Velocity" value={weights.trend} onChange={handleWeightChange('trend')} />
-            <Slider label="Scalability" value={weights.scalability} onChange={handleWeightChange('scalability')} />
+          <div className="mt-4 space-y-4 p-4 bg-black/40 rounded-xl border border-white/5 animate-in slide-in-from-top-2 duration-200">
+            <Slider label="Velocity" value={weights.demand} onChange={(v) => updateWeight('demand', v)} />
+            <Slider label="Friction" value={weights.competition} onChange={(v) => updateWeight('competition', v)} />
+            <Slider label="Premium" value={weights.averagePrice} onChange={(v) => updateWeight('averagePrice', v)} />
+            <Slider label="Momentum" value={weights.trend} onChange={(v) => updateWeight('trend', v)} />
+            <Slider label="Leverage" value={weights.scalability} onChange={(v) => updateWeight('scalability', v)} />
           </div>
         )}
       </div>
@@ -108,21 +129,16 @@ export const Controls: React.FC<ControlsProps> = ({ weights, setWeights, onAnaly
       <button
         onClick={onAnalyze}
         disabled={isLoading}
-        className="group relative w-full bg-cyan-600 disabled:bg-gray-800 disabled:cursor-not-allowed text-white font-black py-4 rounded-2xl transition-all shadow-xl shadow-cyan-900/20 active:scale-95 overflow-hidden"
+        className="w-full bg-brand-orange hover:bg-orange-600 disabled:bg-neutral-800 text-white font-black py-4 rounded-2xl transition-all shadow-xl shadow-brand-orange/10 uppercase tracking-widest text-[11px] flex items-center justify-center space-x-3 group"
       >
-        <div className="relative z-10 flex items-center justify-center space-x-3 text-xs uppercase tracking-[0.15em]">
-          {isLoading ? (
-            <>
-              <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-              <span>Syncing Data...</span>
-            </>
-          ) : (
-            <>
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-              <span>Engage Intelligence</span>
-            </>
-          )}
-        </div>
+        {isLoading ? (
+          <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+        ) : (
+          <svg className="w-4 h-4 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+          </svg>
+        )}
+        <span>{isLoading ? 'Scanning Market...' : 'Sync Market Nodes'}</span>
       </button>
     </div>
   );

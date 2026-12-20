@@ -1,3 +1,4 @@
+
 import React from 'react';
 import type { ScoredNiche } from '../types';
 
@@ -9,9 +10,9 @@ interface NicheChartProps {
 const RankBadge: React.FC<{ rank: number }> = ({ rank }) => {
   const isTop3 = rank <= 3;
   const colors = {
-    1: 'bg-gradient-to-br from-yellow-300 to-yellow-600 text-yellow-950 border-yellow-200 shadow-[0_0_15px_rgba(234,179,8,0.4)]',
+    1: 'bg-gradient-to-br from-brand-orange to-orange-700 text-white border-brand-orange/30 shadow-[0_0_15px_rgba(249,115,22,0.4)]',
     2: 'bg-gradient-to-br from-slate-200 to-slate-400 text-slate-900 border-slate-100',
-    3: 'bg-gradient-to-br from-orange-400 to-orange-700 text-orange-950 border-orange-300',
+    3: 'bg-gradient-to-br from-orange-400 to-orange-600 text-orange-950 border-orange-300',
     default: 'bg-gray-800 text-gray-400 border-gray-700'
   };
 
@@ -27,10 +28,9 @@ const RankBadge: React.FC<{ rank: number }> = ({ rank }) => {
 
 const LeaderboardRow: React.FC<{ niche: ScoredNiche; rank: number; onClick: () => void }> = ({ niche, rank, onClick }) => {
   const isExcellent = niche.score > 85;
-  const isGood = niche.score > 65;
   
-  const barColor = isExcellent ? 'bg-cyan-400' : isGood ? 'bg-emerald-400' : 'bg-yellow-400';
-  const glowClass = isExcellent ? 'shadow-[0_0_12px_rgba(34,211,238,0.6)]' : '';
+  const barColor = 'bg-brand-orange';
+  const glowClass = isExcellent ? 'shadow-[0_0_12px_rgba(249,115,22,0.6)]' : '';
 
   return (
     <div 
@@ -42,7 +42,7 @@ const LeaderboardRow: React.FC<{ niche: ScoredNiche; rank: number; onClick: () =
       <div className="flex-1 min-w-0">
         <div className="flex justify-between items-end mb-2">
           <div className="flex flex-col">
-            <h4 className="text-[15px] font-bold text-gray-100 group-hover:text-cyan-400 transition-colors truncate tracking-tight pr-2">
+            <h4 className="text-[15px] font-bold text-gray-100 group-hover:text-brand-orange transition-colors truncate tracking-tight pr-2">
               {niche.niche}
             </h4>
             <span className="text-[10px] text-gray-500 uppercase font-black tracking-widest mt-0.5">
@@ -50,7 +50,7 @@ const LeaderboardRow: React.FC<{ niche: ScoredNiche; rank: number; onClick: () =
             </span>
           </div>
           <div className="flex flex-col items-end">
-            <span className={`text-lg font-black tabular-nums leading-none ${isExcellent ? 'text-cyan-400' : 'text-gray-300'}`}>
+            <span className={`text-lg font-black tabular-nums leading-none ${isExcellent ? 'text-brand-orange' : 'text-gray-300'}`}>
               {niche.score}
             </span>
             <span className="text-[9px] text-gray-500 font-bold uppercase">Points</span>
@@ -85,7 +85,7 @@ export const NicheChart: React.FC<NicheChartProps> = ({ data, onNicheClick }) =>
       ) : (
         <div className="flex flex-col items-center justify-center h-full text-gray-500 opacity-50 space-y-2">
            <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2m0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
            </svg>
            <p className="text-sm font-medium">No niches found for current criteria</p>
         </div>
@@ -103,7 +103,7 @@ export const NicheChart: React.FC<NicheChartProps> = ({ data, onNicheClick }) =>
           border-radius: 20px;
         }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-          background: rgba(34, 211, 238, 0.3);
+          background: rgba(249, 115, 22, 0.3);
         }
       `}</style>
     </div>

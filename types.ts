@@ -6,8 +6,10 @@ export interface Niche {
   demand: number;
   competition: number;
   trend: number;
-  scalabilityIndex: number; // 1-10: How easy to scale via AI/automation
-  aiDisruptionRisk: number; // 1-10: Risk of being fully replaced by AI
+  trendHistory: number[];
+  scalabilityIndex: number;
+  aiDisruptionRisk: number;
+  deliveryDifficulty: number;
   gigTitles: string[];
   gigDescription: string;
   keywords: string[];
@@ -18,7 +20,27 @@ export interface Niche {
   targetAudience: string;
   marketingChannels: string[];
   painPoints: string[];
-  strategicForecast: string; // Renamed from strategicForecast2027
+  strategicForecast: string;
+  recommendedTools: { name: string; purpose: string; type: 'Free' | 'Open Source' | 'AI' }[];
+  sopSteps: { phase: string; actions: string[] }[];
+  playbookInsights: string[];
+  cheatSheet: string[];
+  productDesignSummary: string;
+  accessibilityScore: number; 
+  adSaturation: number; 
+  mobileEfficiency: number;
+  // Research Status Flags
+  status?: 'discovered' | 'hydrating' | 'complete' | 'failed';
+}
+
+export interface GroundingSource {
+  title: string;
+  uri: string;
+}
+
+export interface StrategicAuditResult {
+  text: string;
+  sources: GroundingSource[];
 }
 
 export interface ScoreBreakdown {
@@ -49,3 +71,15 @@ export interface FilterState {
   demand: { min: number; max: number };
   competition: { min: number; max: number };
 }
+
+export type ImageSize = '1K' | '2K' | '4K';
+
+declare global {
+  interface Window {
+    aistudio?: {
+      hasSelectedApiKey: () => Promise<boolean>;
+      openSelectKey: () => Promise<void>;
+    };
+  }
+}
+

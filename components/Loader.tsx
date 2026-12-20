@@ -7,39 +7,51 @@ interface LoaderProps {
 }
 
 export const Loader: React.FC<LoaderProps> = ({ progress, message = "Analyzing Niches..." }) => {
+  const isQuotaMessage = message.includes("Quota") || message.includes("Cooling");
+
   return (
-    <div className="flex flex-col items-center justify-center space-y-6 w-full max-w-md p-8">
+    <div className="flex flex-col items-center justify-center space-y-8 w-full max-w-md p-10 bg-neutral-900/40 rounded-3xl border border-white/5 backdrop-blur-md">
       <div className="relative">
-          <div className="w-24 h-24 border-4 border-cyan-500/20 border-solid rounded-full"></div>
-          <div className="absolute inset-0 w-24 h-24 border-4 border-cyan-400 border-t-transparent border-solid rounded-full animate-spin"></div>
+          <div className="w-28 h-28 border-4 border-brand-orange/10 border-solid rounded-full"></div>
+          <div className="absolute inset-0 w-28 h-28 border-4 border-brand-orange border-t-transparent border-solid rounded-full animate-spin"></div>
           <div className="absolute inset-0 flex items-center justify-center">
-              <svg className="w-8 h-8 text-cyan-400 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              <svg className={`w-10 h-10 ${isQuotaMessage ? 'text-yellow-500' : 'text-brand-orange'} animate-pulse`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  {isQuotaMessage ? (
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  ) : (
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  )}
               </svg>
           </div>
       </div>
       
-      <div className="text-center space-y-2">
-        <p className="text-xl font-bold text-white tracking-tight">Active Intelligence Scan</p>
-        <p className="text-sm text-cyan-400/80 font-medium h-5 animate-pulse">{message}</p>
+      <div className="text-center space-y-3">
+        <p className="text-2xl font-black text-white tracking-tighter uppercase italic">
+          {isQuotaMessage ? 'Engine Throttled' : 'Active Intelligence Scan'}
+        </p>
+        <div className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-[0.2em] transition-colors ${isQuotaMessage ? 'bg-yellow-500/10 text-yellow-500' : 'bg-brand-orange/10 text-brand-orange'}`}>
+          {message}
+        </div>
       </div>
 
-      <div className="w-full space-y-2">
-          <div className="w-full bg-gray-700/50 rounded-full h-2 overflow-hidden border border-gray-600">
+      <div className="w-full space-y-3">
+          <div className="w-full bg-white/5 rounded-full h-1.5 overflow-hidden border border-white/5">
             <div 
-              className="bg-gradient-to-r from-cyan-600 to-cyan-400 h-full rounded-full transition-all duration-300 ease-linear shadow-[0_0_10px_rgba(34,211,238,0.5)]" 
+              className={`h-full rounded-full transition-all duration-700 ease-out shadow-[0_0_15px_rgba(249,115,22,0.5)] ${isQuotaMessage ? 'bg-yellow-500' : 'bg-brand-orange'}`} 
               style={{ width: `${progress}%` }}
             ></div>
           </div>
           <div className="flex justify-between items-center px-1">
-              <span className="text-[10px] text-gray-500 font-black uppercase tracking-widest">Synthesis Progress</span>
-              <span className="text-xs font-black text-cyan-400 tabular-nums">{Math.round(progress)}%</span>
+              <span className="text-[10px] text-neutral-600 font-black uppercase tracking-widest">Synthesis Delta</span>
+              <span className={`text-xs font-black tabular-nums ${isQuotaMessage ? 'text-yellow-500' : 'text-brand-orange'}`}>{Math.round(progress)}%</span>
           </div>
       </div>
       
-      <div className="bg-gray-900/40 p-3 rounded-lg border border-gray-700/50 w-full">
-          <p className="text-[10px] text-gray-500 italic text-center leading-tight">
-              Executing deep market audits via live search nodes. Expected completion in 30-90 seconds.
+      <div className="p-4 bg-black/40 rounded-2xl border border-white/5 w-full">
+          <p className="text-[9px] text-neutral-500 italic text-center leading-relaxed font-medium uppercase tracking-wider">
+              {isQuotaMessage 
+                ? "The API has requested a pause. We are executing a backoff strategy to ensure research continuity."
+                : "Phase 1: Market Node Discovery Complete. Phase 2: Sequential Strategic Hydration in progress."}
           </p>
       </div>
     </div>

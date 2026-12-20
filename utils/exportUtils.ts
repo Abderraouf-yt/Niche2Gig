@@ -13,8 +13,8 @@ const downloadFile = (content: string, fileName: string, mimeType: string) => {
   URL.revokeObjectURL(url);
 };
 
-export const exportSingleNicheBlueprint = (niche: ScoredNiche) => {
-  const markdown = `
+export const generateNicheBlueprintMarkdown = (niche: ScoredNiche): string => {
+  return `
 # 🚀 2026 EXECUTION BLUEPRINT: ${niche.niche}
 *Audited: January 2026 | Strategic Node Analysis*
 
@@ -53,15 +53,49 @@ ${niche.faqs.map(f => `### Q: ${f.question}\n**RESPONSE:** ${f.answer}`).join('\
 **CONFIDENTIAL STRATEGY DOCUMENT**
 *Disclaimer: Strategic node projections for January 2026. Data is synthesized from live marketplace audits.*
   `.trim();
+};
 
+export const exportSingleNicheBlueprint = (niche: ScoredNiche) => {
+  const markdown = generateNicheBlueprintMarkdown(niche);
   downloadFile(markdown, `${niche.niche.toLowerCase().replace(/\s+/g, '_')}_blueprint.md`, 'text/markdown');
+};
+
+export const exportAllBlueprints = (data: ScoredNiche[]) => {
+  data.forEach((niche, index) => {
+    // Staggered delay to prevent browser block for multiple simultaneous file downloads
+    setTimeout(() => {
+      exportSingleNicheBlueprint(niche);
+    }, index * 250);
+  });
 };
 
 export const exportToCSV = (data: ScoredNiche[], fileName: string): boolean => {
   if (data.length === 0) return false;
-  const columns = ['niche', 'score', 'averagePrice', 'demand', 'competition', 'trend', 'targetAudience', 'battlePlan'];
+  // Expanded columns for "Full Research"
+  const columns = [
+    'niche', 
+    'score', 
+    'averagePrice', 
+    'demand', 
+    'competition', 
+    'trend', 
+    'deliveryDifficulty',
+    'targetAudience', 
+    'battlePlan', 
+    'competitorWeakness', 
+    'strategicForecast', 
+    'scalabilityIndex',
+    'aiDisruptionRisk',
+    'status',
+    'keywords',
+    'marketingChannels'
+  ];
   const headers = columns.join(',');
-  const rows = data.map(n => columns.map(c => `"${String((n as any)[c]).replace(/"/g, '""')}"`).join(','));
+  const rows = data.map(n => columns.map(c => {
+    const val = (n as any)[c];
+    const stringVal = Array.isArray(val) ? val.join('|') : String(val);
+    return `"${stringVal.replace(/"/g, '""')}"`;
+  }).join(','));
   downloadFile([headers, ...rows].join('\n'), fileName, 'text/csv');
   return true;
 };
